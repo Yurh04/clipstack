@@ -16,7 +16,7 @@ struct HistoryItemRow: View {
     @State private var thumbnail: NSImage? = nil
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             HStack(spacing: 12) {
                 leadingIcon
                 VStack(alignment: .leading, spacing: 4) {
@@ -56,17 +56,22 @@ struct HistoryItemRow: View {
             if item.type == .text {
                 Button(action: onPreviewText) {
                     Image(systemName: "doc.text.magnifyingglass")
+                        .font(.system(size: 12))
                 }
                 .buttonStyle(.borderless)
                 .help("预览全文")
             }
             if item.isFavorite {
-                Button(action: onEditNote) { Image(systemName: "square.and.pencil") }
-                    .buttonStyle(.borderless)
-                    .help("编辑备注")
+                Button(action: onEditNote) {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 12))
+                }
+                .buttonStyle(.borderless)
+                .help("编辑备注")
             }
             Button(action: onFavorite) {
                 Image(systemName: item.isFavorite ? "star.fill" : "star")
+                    .font(.system(size: 12))
                     .foregroundStyle(item.isFavorite ? .yellow : .secondary)
             }
             .buttonStyle(.borderless)
@@ -75,10 +80,10 @@ struct HistoryItemRow: View {
             if let onCopy {
                 Button(action: onCopy) {
                     Label("复制", systemImage: "doc.on.doc")
-                        .font(.system(size: 12))
+                        .font(.system(size: 11))
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .controlSize(.mini)
                 .help(copyHelp)
             }
         }
@@ -151,12 +156,12 @@ struct HistoryItemRow: View {
 
     private var typeLabel: some View {
         Text(typeText)
-            .font(.system(size: 10, weight: .medium))
+            .font(.system(size: 9, weight: .medium))
             .foregroundColor(.secondary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(Color.secondary.opacity(0.1))
-            .cornerRadius(4)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Color.secondary.opacity(0.08))
+            .cornerRadius(3)
     }
 
     // MARK: - 计算属性

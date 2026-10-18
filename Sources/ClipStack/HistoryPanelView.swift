@@ -52,43 +52,48 @@ public struct HistoryPanelView: View {
         VStack(spacing: 0) {
             searchField
             categoryPicker
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    if sequenceSettings.sequenceActive {
-                        Text(sequenceSettings.sequenceStatus).font(.caption)
-                        Spacer()
-                        Button("停止") { sequenceSettings.onStopSequence?() }
-                    } else {
-                        Picker("", selection: $sequenceOrder) {
-                            ForEach(SequenceOrder.allCases) { order in
-                                Text(order.rawValue).tag(order)
-                            }
+            HStack(spacing: 8) {
+                if sequenceSettings.sequenceActive {
+                    Text(sequenceSettings.sequenceStatus)
+                        .font(.system(size: 11))
+                        .lineLimit(1)
+                    Spacer()
+                    Button("停止") { sequenceSettings.onStopSequence?() }
+                        .controlSize(.small)
+                } else {
+                    Picker("", selection: $sequenceOrder) {
+                        ForEach(SequenceOrder.allCases) { order in
+                            Text(order.rawValue).tag(order)
                         }
-                        .pickerStyle(.segmented)
-                        .frame(width: 104)
-                        Button("开始") {
-                            guard let index = viewModel.selectedIndex,
-                                  viewModel.filteredItems.indices.contains(index) else { return }
-                            let ids: [Int64]
-                            if sequenceOrder == .ascending {
-                                ids = viewModel.filteredItems[index...].compactMap(\.id)
-                            } else {
-                                ids = Array(viewModel.filteredItems[...index].compactMap(\.id).reversed())
-                            }
-                            sequenceSettings.onStartSequence?(ids)
-                        }
-                        .disabled(viewModel.selectedIndex == nil)
-                        .help("正序从选中项向后，倒序从选中项向前。⌘⌃V 每次粘贴一条")
-                        Spacer()
                     }
-                }
-                if !sequenceSettings.sequenceActive {
+                    .pickerStyle(.segmented)
+                    .frame(width: 92)
+                    .controlSize(.small)
+                    Button("开始") {
+                        guard let index = viewModel.selectedIndex,
+                              viewModel.filteredItems.indices.contains(index) else { return }
+                        let ids: [Int64]
+                        if sequenceOrder == .ascending {
+                            ids = viewModel.filteredItems[index...].compactMap(\.id)
+                        } else {
+                            ids = Array(viewModel.filteredItems[...index].compactMap(\.id).reversed())
+                        }
+                        sequenceSettings.onStartSequence?(ids)
+                    }
+                    .controlSize(.small)
+                    .disabled(viewModel.selectedIndex == nil)
+                    .help("正序从选中项向后，倒序从选中项向前。⌘⌃V 每次粘贴一条")
                     Text(sequenceSettings.sequenceStatus.isEmpty
                          ? "\(sequenceOrder == .ascending ? "选中项向后" : "选中项向前") · ⌘⌃V 下一条"
                          : sequenceSettings.sequenceStatus)
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer()
                 }
-            }.padding(.horizontal, 16).padding(.bottom, 8)
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 7)
 
             if viewModel.selectedCategory == .favorites {
                 favoriteTypePicker
@@ -114,9 +119,9 @@ public struct HistoryPanelView: View {
                 Text(viewModel.operationMessage).font(.caption).foregroundStyle(.secondary).padding(6)
             }
             Text("↑↓ 选择 · ⌘C 复制 · ⌘⇧S 收藏 · ⌘⌫ 删除 · ⌘Z 撤销")
-                .font(.system(size: 10)).foregroundStyle(.secondary).padding(6)
+                .font(.system(size: 10)).foregroundStyle(.secondary).padding(4)
         }
-        .frame(minWidth: 420, minHeight: 320)
+        .frame(minWidth: 380, minHeight: 280)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         .onDrop(
@@ -185,7 +190,7 @@ public struct HistoryPanelView: View {
             TextField("搜索内容、备注、标签", text: $viewModel.searchText)
                 .help("支持 app:Chrome type:image after:7d tag:学习；空格组合条件，双引号包裹短语")
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .font(.system(size: 13))
                 .focused($searchFocused)
 
             Button { showSearchHelp.toggle() } label: {
@@ -204,19 +209,19 @@ public struct HistoryPanelView: View {
             }
             Button(action: toggleWindowPinned) {
                 Image(systemName: isWindowPinned ? "pin.fill" : "pin.slash")
-                    .font(.system(size: 14, weight: .medium))
-                    .frame(width: 24, height: 24)
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 20, height: 20)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .help(isWindowPinned ? "取消窗口置顶" : "将窗口固定到最前")
             .accessibilityLabel(isWindowPinned ? "取消窗口置顶" : "将窗口固定到最前")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .padding(.horizontal, 10)
-        .padding(.top, 10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 8)
+        .padding(.top, 6)
     }
 
     private func toggleWindowPinned() {
@@ -225,18 +230,14 @@ public struct HistoryPanelView: View {
     }
 
     private var categoryPicker: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             ForEach(ClipboardCategory.allCases, id: \.self) { category in
                 Button(action: {
                     viewModel.selectedCategory = category
                 }) {
-                    HStack(spacing: 4) {
-                        Text(categoryLabel(category))
-                            .font(.system(size: 13, weight: viewModel.selectedCategory == category ? .semibold : .regular))
-                        Text("⌘\(categoryShortcut(category))")
-                            .font(.system(size: 10))
-                            .foregroundColor(.secondary)
-                    }
+                    Text(categoryLabel(category))
+                        .font(.system(size: 12, weight: viewModel.selectedCategory == category ? .semibold : .regular))
+                        .fixedSize()
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(
@@ -245,13 +246,14 @@ public struct HistoryPanelView: View {
                 )
                 .foregroundColor(viewModel.selectedCategory == category ? .accentColor : .primary)
                 .padding(.horizontal, 8)
-                .padding(.vertical, 5)
+                .padding(.vertical, 3)
                 .background(
                     viewModel.selectedCategory == category
                         ? Color.accentColor.opacity(0.12)
                         : Color.clear,
                     in: Capsule()
                 )
+                .help("\(categoryLabel(category)) ⌘\(categoryShortcut(category))")
             }
 
             Spacer()
@@ -260,9 +262,9 @@ public struct HistoryPanelView: View {
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
-        .padding(.top, 6)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 6)
+        .padding(.top, 2)
     }
 
     private var favoriteTypePicker: some View {

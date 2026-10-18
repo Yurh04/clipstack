@@ -8,7 +8,7 @@ struct ClipStackApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        Settings { EmptyView() }
+        Settings { ClipStackSettingsView() }
     }
 }
 
@@ -310,7 +310,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         if window == nil {
             let w = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 600, height: 500),
+                contentRect: NSRect(x: 0, y: 0, width: 560, height: 430),
                 styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                 backing: .buffered,
                 defer: false
@@ -322,7 +322,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.isMovableByWindowBackground = true
             w.hidesOnDeactivate = false
             w.isReleasedWhenClosed = false
-            w.minSize = NSSize(width: 420, height: 320)
+            w.minSize = NSSize(width: 380, height: 280)
             w.delegate = self
 
             let hostingView = NSHostingView(rootView: HistoryPanelView(
@@ -350,7 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window = w
             if let encoded = UserDefaults.standard.string(forKey: "ClipStack.windowSize") {
                 let size = NSSizeFromString(encoded)
-                if size.width.isFinite, size.height.isFinite, size.width >= 420, size.height >= 320 {
+                if size.width.isFinite, size.height.isFinite, size.width >= 380, size.height >= 280 {
                     let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1200, height: 900)
                     w.setContentSize(NSSize(width: min(size.width, screen.width), height: min(size.height, screen.height - 30)))
                 }
