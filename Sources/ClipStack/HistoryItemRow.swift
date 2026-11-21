@@ -50,7 +50,11 @@ struct HistoryItemRow: View {
                 typeLabel
             }
             .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
+            // A plain single-tap gesture is held back while SwiftUI waits to
+            // see whether a second tap turns it into a double tap, which makes
+            // selecting a row feel laggy. Running the single tap as a
+            // simultaneous gesture lets it fire on the first mouse-up.
+            .simultaneousGesture(TapGesture().onEnded(onTap))
             .onTapGesture(count: 2, perform: onPreviewText)
 
             if item.type == .text {
@@ -80,10 +84,12 @@ struct HistoryItemRow: View {
             if let onCopy {
                 Button(action: onCopy) {
                     Label("复制", systemImage: "doc.on.doc")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 2)
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.mini)
+                .controlSize(.regular)
                 .help(copyHelp)
             }
         }

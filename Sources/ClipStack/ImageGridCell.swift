@@ -31,8 +31,10 @@ struct ImageGridCell: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
+            // Fire selection on the first mouse-up instead of waiting for the
+            // double-tap gesture to fail.
+            .simultaneousGesture(TapGesture().onEnded(onSelect))
             .onTapGesture(count: 2, perform: onPreview)
-            .onTapGesture(perform: onSelect)
             .overlay(alignment: .topLeading) {
                 Button(action: onFavorite) {
                     Image(systemName: item.isFavorite ? "star.fill" : "star")
@@ -49,10 +51,11 @@ struct ImageGridCell: View {
             .overlay(alignment: .topTrailing) {
                 Button(action: onCopy) {
                     Image(systemName: "doc.on.doc")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(6)
+                        .padding(7)
                         .background(Color.black.opacity(0.65), in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .padding(7)

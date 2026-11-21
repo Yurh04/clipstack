@@ -2,11 +2,35 @@ import SwiftUI
 import AppKit
 import ServiceManagement
 
+/// How the clipboard panel is presented on screen.
+enum PanelPresentationMode: String, CaseIterable, Identifiable {
+    case floating
+    case island
+    case ball
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .floating: return "屏幕悬浮"
+        case .island: return "灵动岛"
+        case .ball: return "悬浮球"
+        }
+    }
+}
+
 /// User-controlled options. Destructive retention and login launch are opt-in.
 @MainActor
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
     @Published var panelVisible = false
+    @Published var panelMode: PanelPresentationMode {
+        didSet {
+            UserDefaults.standard.set(panelMode.rawValue, forKey: "ClipStack.panelMode")
+            onPanelModeChange?(panelMode)
+        }
+    }
+    var onPanelModeChange: ((PanelPresentationMode) -> Void)?
     @Published var sequenceNextID: Int64?
     @Published var sequenceActive = false
     @Published var sequenceStatus = ""
@@ -32,6 +56,7 @@ final class AppSettings: ObservableObject {
     private init() {
         retentionDays = UserDefaults.standard.integer(forKey: "ClipStack.retentionDays")
         excludedApps = UserDefaults.standard.stringArray(forKey: "ClipStack.excludedApps") ?? []
+        panelMode = PanelPresentationMode(rawValue: UserDefaults.standard.string(forKey: "ClipStack.panelMode") ?? "") ?? .floating
     }
 
     func refreshLogin() {
@@ -80,6 +105,14 @@ struct ClipStackSettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
             Section("通用") {
+                Picker("面板样式", selection: $settings.panelMode) {
+                    ForEach(PanelPresentationMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Text("灵动岛：常驻屏幕顶部，点击或快捷键展开。屏幕悬浮：在鼠标附近打开。悬浮球：可拖动的圆球，点击在球旁展开，再次点击收起。")
+                    .font(.caption).foregroundStyle(.secondary)
                 Toggle("登录时启动 ClipStack", isOn: Binding(
                     get: { settings.loginEnabled }, set: { settings.setLogin($0) }))
                 Text("建议将应用放在“应用程序”目录后开启；状态以 macOS 登录项为准。")
