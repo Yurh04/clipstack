@@ -6,7 +6,9 @@ final class DynamicIslandInteractionTests: XCTestCase {
         var interaction = DynamicIslandInteraction()
 
         XCTAssertEqual(interaction.pointerEntered(), .scheduleExpansion)
+        XCTAssertEqual(interaction.pointerEntered(), .none)
         XCTAssertEqual(interaction.pointerExited(), .cancelPendingExpansion)
+        XCTAssertEqual(interaction.pointerExited(), .none)
         XCTAssertEqual(interaction.hoverExpansionElapsed(), .none)
         XCTAssertFalse(interaction.isExpanded)
     }

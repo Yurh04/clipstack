@@ -4,7 +4,8 @@ import ClipStackCore
 /// 单条历史记录行视图
 struct HistoryItemRow: View {
     let item: ClipboardItem
-    let isSelected: Bool
+    @ObservedObject var selection: HistoryPanelSelection
+    let index: Int
     let imageStorage: ImageStorage
     let onTap: () -> Void
     let onCopy: (() -> Void)?
@@ -14,6 +15,9 @@ struct HistoryItemRow: View {
     let onPreviewText: () -> Void
 
     @State private var thumbnail: NSImage? = nil
+    @State private var isHovered = false
+
+    private var isSelected: Bool { selection.selectedIndex == index }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -60,7 +64,7 @@ struct HistoryItemRow: View {
                     Image(systemName: "doc.text.magnifyingglass")
                         .font(.system(size: 12))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(HoverFeedbackButtonStyle())
                 .help("预览全文")
             }
             if item.isFavorite {
@@ -68,7 +72,7 @@ struct HistoryItemRow: View {
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 12))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(HoverFeedbackButtonStyle())
                 .help("编辑备注")
             }
             Button(action: onFavorite) {
@@ -76,7 +80,7 @@ struct HistoryItemRow: View {
                     .font(.system(size: 12))
                     .foregroundStyle(item.isFavorite ? .yellow : .secondary)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(HoverFeedbackButtonStyle())
             .help(item.isFavorite ? "取消收藏" : "收藏并保留")
 
             if let onCopy {
@@ -86,23 +90,28 @@ struct HistoryItemRow: View {
                         .padding(.horizontal, 3)
                         .padding(.vertical, 2)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(HoverFeedbackButtonStyle())
                 .controlSize(.regular)
                 .help(copyHelp)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .onHover { isHovered = $0 }
         .background(
-            isSelected ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.045),
+            isSelected
+                ? Color.accentColor.opacity(0.16)
+                : isHovered ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(0.045),
             in: RoundedRectangle(cornerRadius: 10, style: .continuous)
         )
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
-            }
-        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(
+                    Color.accentColor.opacity(isSelected ? 0.42 : isHovered ? 0.28 : 0),
+                    lineWidth: 1
+                )
+                .allowsHitTesting(false)
+        )
         .contextMenu {
             if item.type == .text {
                 Button("预览全文", action: onPreviewText)

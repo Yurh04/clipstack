@@ -56,38 +56,40 @@ struct DynamicIslandView: View {
     }
 
     private var collapsedPill: some View {
-        HStack(spacing: 7) {
-            Image(nsImage: ClipStackIcon.menuBarImage())
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 16, height: 14)
-                .foregroundStyle(.white)
-            Text("剪贴板历史")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.92))
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.white.opacity(presentation.isPointerInside ? 0.9 : 0.55))
+        Button(action: onEngage) {
+            HStack(spacing: 7) {
+                Image(nsImage: ClipStackIcon.menuBarImage())
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 16, height: 14)
+                    .foregroundStyle(.white)
+                Text("剪贴板历史")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.92))
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(presentation.isPointerInside ? 0.9 : 0.55))
+            }
+            .padding(.horizontal, 12)
+            .frame(
+                width: DynamicIslandMetrics.collapsedPillSize.width,
+                height: DynamicIslandMetrics.collapsedPillSize.height
+            )
+            .background(Capsule().fill(Color.black))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(presentation.isPointerInside ? 0.24 : 0.12), lineWidth: 0.5))
+            .shadow(
+                color: .black.opacity(presentation.isPointerInside ? 0.28 : 0.16),
+                radius: presentation.isPointerInside ? 8 : 4,
+                y: 2
+            )
+            .scaleEffect(presentation.isPointerInside && !reduceMotion ? 1.025 : 1)
+            .padding(.top, 2)
         }
-        .padding(.horizontal, 12)
-        .frame(
-            width: DynamicIslandMetrics.collapsedPillSize.width,
-            height: DynamicIslandMetrics.collapsedPillSize.height
-        )
-        .background(Capsule().fill(Color.black))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(presentation.isPointerInside ? 0.24 : 0.12), lineWidth: 0.5))
-        .shadow(
-            color: .black.opacity(presentation.isPointerInside ? 0.28 : 0.16),
-            radius: presentation.isPointerInside ? 8 : 4,
-            y: 2
-        )
-        .scaleEffect(presentation.isPointerInside && !reduceMotion ? 1.025 : 1)
-        .padding(.top, 2)
-        .contentShape(Capsule())
-        .onTapGesture(perform: onEngage)
+        .buttonStyle(HoverFeedbackButtonStyle())
         .help("移入展开剪贴板历史")
+        .accessibilityLabel("展开剪贴板历史")
     }
 
     private var expandedContent: some View {
@@ -119,7 +121,7 @@ struct DynamicIslandView: View {
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverFeedbackButtonStyle())
                 .help("收起")
             }
         }

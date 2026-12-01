@@ -2,32 +2,48 @@ import Foundation
 
 /// Space-separated terms are combined with AND; quoted phrases stay together.
 public enum HistorySearch {
-    public static func matches(_ item: ClipboardItem, query: String, now: Date = Date()) -> Bool {
-        let expression = try! NSRegularExpression(pattern: "(?:[^\\s\"]|\"[^\"]*\")+")
-        let tokens = expression.matches(in: query, range: NSRange(query.startIndex..., in: query)).compactMap {
-            Range($0.range, in: query).map { String(query[$0]).replacingOccurrences(of: "\"", with: "") }
-        }
-        let searchable = [item.content, item.note ?? "", item.ocrText ?? "", item.tags ?? ""].joined(separator: "\n")
-        func contains(_ text: String, _ value: String) -> Bool {
-            text.range(of: value, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-        return tokens.allSatisfy { token in
-            let parts = token.split(separator: ":", maxSplits: 1).map(String.init)
-            if parts.count == 2 {
-                let value = parts[1]
-                switch parts[0].lowercased() {
-                case "app": return contains(item.sourceApp ?? "", value)
-                case "type": return item.type.rawValue == value.lowercased()
-                case "tag": return item.tagNames.contains { $0.caseInsensitiveCompare(value) == .orderedSame }
-                case "after":
-                    if value.hasSuffix("d"), let days = Int(value.dropLast()), days >= 0 {
-                        return item.createdAt >= now.addingTimeInterval(-Double(days) * 86400)
-                    }
-                default: break
-                }
+    public struct Query {
+        private let tokens: [String]
+
+        public init(_ query: String) {
+            guard !query.isEmpty else {
+                tokens = []
+                return
             }
-            return contains(searchable, token)
+            let expression = try! NSRegularExpression(pattern: "(?:[^\\s\"]|\"[^\"]*\")+")
+            tokens = expression.matches(in: query, range: NSRange(query.startIndex..., in: query)).compactMap {
+                Range($0.range, in: query).map { String(query[$0]).replacingOccurrences(of: "\"", with: "") }
+            }
         }
+
+        public func matches(_ item: ClipboardItem, now: Date = Date()) -> Bool {
+            guard !tokens.isEmpty else { return true }
+            let searchable = [item.content, item.note ?? "", item.ocrText ?? "", item.tags ?? ""].joined(separator: "\n")
+            func contains(_ text: String, _ value: String) -> Bool {
+                text.range(of: value, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
+            return tokens.allSatisfy { token in
+                let parts = token.split(separator: ":", maxSplits: 1).map(String.init)
+                if parts.count == 2 {
+                    let value = parts[1]
+                    switch parts[0].lowercased() {
+                    case "app": return contains(item.sourceApp ?? "", value)
+                    case "type": return item.type.rawValue == value.lowercased()
+                    case "tag": return item.tagNames.contains { $0.caseInsensitiveCompare(value) == .orderedSame }
+                    case "after":
+                        if value.hasSuffix("d"), let days = Int(value.dropLast()), days >= 0 {
+                            return item.createdAt >= now.addingTimeInterval(-Double(days) * 86400)
+                        }
+                    default: break
+                    }
+                }
+                return contains(searchable, token)
+            }
+        }
+    }
+
+    public static func matches(_ item: ClipboardItem, query: String, now: Date = Date()) -> Bool {
+        Query(query).matches(item, now: now)
     }
 }
 

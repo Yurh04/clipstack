@@ -1091,8 +1091,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         )
 
         if w.ignoresMouseEvents == inside { w.ignoresMouseEvents = !inside }
-        islandPresentation.isPointerInside = inside
         if inside != islandInteraction.isPointerInside {
+            islandPresentation.isPointerInside = inside
             islandPointerChanged(inside)
         }
 
