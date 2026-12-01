@@ -27,11 +27,13 @@ public struct DynamicIslandInteraction: Equatable, Sendable {
     public var isExpanded: Bool { expansionReason != nil }
 
     public mutating func pointerEntered() -> Command {
+        guard !isPointerInside else { return .none }
         isPointerInside = true
         return isExpanded ? .cancelPendingCollapse : .scheduleExpansion
     }
 
     public mutating func pointerExited() -> Command {
+        guard isPointerInside else { return .none }
         isPointerInside = false
         return isExpanded ? .scheduleCollapse : .cancelPendingExpansion
     }

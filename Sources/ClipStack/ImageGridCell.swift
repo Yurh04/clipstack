@@ -4,7 +4,8 @@ import ClipStackCore
 /// 图片分类的网格单元格：大缩略图、收藏标志和时间标注
 struct ImageGridCell: View {
     let item: ClipboardItem
-    let isSelected: Bool
+    @ObservedObject var selection: HistoryPanelSelection
+    let index: Int
     let imageStorage: ImageStorage
     let onFavorite: () -> Void
     let onCopy: () -> Void
@@ -12,6 +13,9 @@ struct ImageGridCell: View {
     let onPreview: () -> Void
 
     @State private var thumbnail: NSImage? = nil
+    @State private var isHovered = false
+
+    private var isSelected: Bool { selection.selectedIndex == index }
 
     var body: some View {
         // 用透明方块决定单元格尺寸，图片只作为 overlay，绝不反向影响布局，
@@ -31,6 +35,7 @@ struct ImageGridCell: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
             // Fire selection on the first mouse-up instead of waiting for the
             // double-tap gesture to fail.
             .simultaneousGesture(TapGesture().onEnded(onSelect))
@@ -43,7 +48,7 @@ struct ImageGridCell: View {
                         .padding(6)
                         .background(Color.black.opacity(0.65), in: Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverFeedbackButtonStyle())
                 .padding(7)
                 .help(item.isFavorite ? "取消收藏" : "收藏")
                 .accessibilityLabel(item.isFavorite ? "取消收藏" : "收藏")
@@ -57,7 +62,7 @@ struct ImageGridCell: View {
                         .background(Color.black.opacity(0.65), in: Circle())
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverFeedbackButtonStyle())
                 .padding(7)
                 .help("复制图片")
                 .accessibilityLabel("复制图片")
@@ -79,10 +84,21 @@ struct ImageGridCell: View {
                     .background(Color.black.opacity(0.55))
                     .cornerRadius(4)
                     .padding(5)
+                    .allowsHitTesting(false)
             }
+            // 纯装饰层：必须关闭命中测试，否则会抢走下方图片的 hover 状态
+            // （表现为选中/悬停边框高频闪烁），也会吞掉单击、双击和角落按钮的点击。
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 2)
+                    .fill(isHovered && !isSelected ? Color.accentColor.opacity(0.12) : .clear)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(
+                                Color.accentColor.opacity(isSelected ? 0.95 : isHovered ? 0.72 : 0),
+                                lineWidth: isSelected ? 2 : 1.5
+                            )
+                    }
+                    .allowsHitTesting(false)
             )
             .contentShape(Rectangle())
             .task(id: item.id) {

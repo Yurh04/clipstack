@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 import UniformTypeIdentifiers
 import ClipStackCore
 
@@ -17,8 +18,10 @@ public struct HistoryPanelView: View {
     @State private var showSearchHelp = false
     @FocusState private var searchFocused: Bool
     @AppStorage("ClipStack.pinned") private var isWindowPinned = true
+    @State private var itemFrames = HistoryItemFrameStore()
 
     private let onPinnedChange: (Bool) -> Void
+    private static let historyListCoordinateSpace = "history-list-viewport"
 
     fileprivate static let acceptedDropTypes: [UTType] = [
         .fileURL,
@@ -60,6 +63,7 @@ public struct HistoryPanelView: View {
                     Spacer()
                     Button("停止") { sequenceSettings.onStopSequence?() }
                         .controlSize(.small)
+                        .buttonStyle(HoverFeedbackButtonStyle())
                 } else {
                     Picker("", selection: $sequenceOrder) {
                         ForEach(SequenceOrder.allCases) { order in
@@ -83,6 +87,7 @@ public struct HistoryPanelView: View {
                     .controlSize(.small)
                     .disabled(viewModel.selectedIndex == nil)
                     .help("正序从选中项向后，倒序从选中项向前。⌘⌃V 每次粘贴一条")
+                    .buttonStyle(HoverFeedbackButtonStyle())
                     Text(sequenceSettings.sequenceStatus.isEmpty
                          ? "\(sequenceOrder == .ascending ? "选中项向后" : "选中项向前") · ⌘⌃V 下一条"
                          : sequenceSettings.sequenceStatus)
@@ -168,6 +173,7 @@ public struct HistoryPanelView: View {
             guard let id = sequenceSettings.sequenceNextID,
                   let index = viewModel.filteredItems.firstIndex(where: { $0.id == id }) else { return }
             viewModel.isKeyboardNavigating = true
+            viewModel.keyboardNavigationDirection = nil
             viewModel.selectedIndex = index
         }
         .onAppear {
@@ -196,7 +202,7 @@ public struct HistoryPanelView: View {
             Button { showSearchHelp.toggle() } label: {
                 Image(systemName: "questionmark.circle")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(HoverFeedbackButtonStyle())
             .help("搜索语法与快捷键")
             .popover(isPresented: $showSearchHelp) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -213,7 +219,7 @@ public struct HistoryPanelView: View {
                     .frame(width: 20, height: 20)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(HoverFeedbackButtonStyle())
             .help(isWindowPinned ? "取消窗口置顶" : "将窗口固定到最前")
             .accessibilityLabel(isWindowPinned ? "取消窗口置顶" : "将窗口固定到最前")
         }
@@ -239,7 +245,7 @@ public struct HistoryPanelView: View {
                         .font(.system(size: 12, weight: viewModel.selectedCategory == category ? .semibold : .regular))
                         .fixedSize()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(HoverFeedbackButtonStyle())
                 .keyboardShortcut(
                     KeyEquivalent(Character(categoryShortcut(category))),
                     modifiers: [.command]
@@ -288,21 +294,42 @@ public struct HistoryPanelView: View {
     }
 
     private var historyList: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                // 图片分类：大缩略图网格；其他分类：列表
-                if viewModel.showsImageGrid {
-                    imageGrid
-                } else {
-                    itemList
+        GeometryReader { viewport in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    // 图片分类：大缩略图网格；其他分类：列表
+                    if viewModel.showsImageGrid {
+                        imageGrid
+                    } else {
+                        itemList
+                    }
                 }
-            }
-            .onChange(of: viewModel.selectedIndex) {
-                guard viewModel.isKeyboardNavigating, let newIndex = viewModel.selectedIndex else { return }
-                withAnimation(.easeInOut(duration: 0.1)) {
-                    proxy.scrollTo(newIndex, anchor: .center)
+                .coordinateSpace(name: Self.historyListCoordinateSpace)
+                .onPreferenceChange(HistoryItemFramePreferenceKey.self) {
+                    itemFrames.frames = $0
                 }
-                viewModel.isKeyboardNavigating = false
+                .onReceive(viewModel.selection.$selectedIndex.dropFirst()) { newIndex in
+                    guard viewModel.isKeyboardNavigating else { return }
+                    defer {
+                        viewModel.isKeyboardNavigating = false
+                        viewModel.keyboardNavigationDirection = nil
+                    }
+                    guard let newIndex else { return }
+                    guard SelectionScrollBehavior.shouldScroll(
+                        itemFrame: itemFrames.frames[newIndex],
+                        viewportHeight: viewport.size.height
+                    ) else { return }
+
+                    let anchor: UnitPoint
+                    switch viewModel.keyboardNavigationDirection {
+                    case .up: anchor = .top
+                    case .down: anchor = .bottom
+                    case nil: anchor = .center
+                    }
+                    withAnimation(.easeOut(duration: 0.1)) {
+                        proxy.scrollTo(newIndex, anchor: anchor)
+                    }
+                }
             }
         }
     }
@@ -316,7 +343,8 @@ public struct HistoryPanelView: View {
             ForEach(viewModel.filteredItems.indices, id: \.self) { index in
                 ImageGridCell(
                     item: viewModel.filteredItems[index],
-                    isSelected: viewModel.selectedIndex == index,
+                    selection: viewModel.selection,
+                    index: index,
                     imageStorage: viewModel.imageStorage,
                     onFavorite: { viewModel.toggleFavorite(item: viewModel.filteredItems[index]) },
                     onCopy: {
@@ -336,6 +364,14 @@ public struct HistoryPanelView: View {
                 )
                 .aspectRatio(1, contentMode: .fit)
                 .id(index)
+                .background {
+                    GeometryReader { geometry in
+                        Color.clear.preference(
+                            key: HistoryItemFramePreferenceKey.self,
+                            value: [index: geometry.frame(in: .named(Self.historyListCoordinateSpace))]
+                        )
+                    }
+                }
                 .contextMenu {
                     Button("删除记录", role: .destructive) { viewModel.delete(item: viewModel.filteredItems[index]) }
                     Button("编辑备注与标签…") { viewModel.beginEditingNote(item: viewModel.filteredItems[index]) }
@@ -396,7 +432,8 @@ public struct HistoryPanelView: View {
             ForEach(viewModel.filteredItems.indices, id: \.self) { index in
                 HistoryItemRow(
                     item: viewModel.filteredItems[index],
-                    isSelected: viewModel.selectedIndex == index,
+                    selection: viewModel.selection,
+                    index: index,
                     imageStorage: viewModel.imageStorage,
                     onTap: {
                         searchFocused = false
@@ -422,6 +459,14 @@ public struct HistoryPanelView: View {
                     onPreviewText: { viewModel.previewText(item: viewModel.filteredItems[index]) }
                 )
                 .id(index)
+                .background {
+                    GeometryReader { geometry in
+                        Color.clear.preference(
+                            key: HistoryItemFramePreferenceKey.self,
+                            value: [index: geometry.frame(in: .named(Self.historyListCoordinateSpace))]
+                        )
+                    }
+                }
             }
         }
         .padding(.horizontal, 8)
@@ -525,7 +570,11 @@ final class HistoryPanelViewModel: ObservableObject {
     @Published var searchText: String = "" {
         didSet { applyFilter() }
     }
-    @Published var selectedIndex: Int? = 0
+    let selection = HistoryPanelSelection()
+    var selectedIndex: Int? {
+        get { selection.selectedIndex }
+        set { selection.selectedIndex = newValue }
+    }
     @Published var filteredItems: [ClipboardItem] = []
     @Published var previewItem: PreviewWrapper? = nil  // 空格键触发的大图预览
     @Published var textPreviewItem: PreviewWrapper? = nil
@@ -543,6 +592,7 @@ final class HistoryPanelViewModel: ObservableObject {
     private var editingNoteID: Int64?
     @Published var isDropTargeted = false
     var isKeyboardNavigating = false
+    var keyboardNavigationDirection: SelectionNavigationDirection?
 
     let historyStore: HistoryStore
     let imageStorage: ImageStorage
@@ -644,8 +694,9 @@ final class HistoryPanelViewModel: ObservableObject {
     }
 
     func moveSelectionUp() {
-        isKeyboardNavigating = true
         guard !filteredItems.isEmpty else { return }
+        isKeyboardNavigating = true
+        keyboardNavigationDirection = .up
         if let current = selectedIndex, current > 0 {
             selectedIndex = current - 1
         } else {
@@ -654,8 +705,9 @@ final class HistoryPanelViewModel: ObservableObject {
     }
 
     func moveSelectionDown() {
-        isKeyboardNavigating = true
         guard !filteredItems.isEmpty else { return }
+        isKeyboardNavigating = true
+        keyboardNavigationDirection = .down
         if let current = selectedIndex, current < filteredItems.count - 1 {
             selectedIndex = current + 1
         } else {
@@ -815,12 +867,31 @@ final class HistoryPanelViewModel: ObservableObject {
         if selectedCategory == .favorites, !selectedTag.isEmpty {
             items = items.filter { $0.tagNames.contains(selectedTag) }
         }
-        items = items.filter { HistorySearch.matches($0, query: searchText) }
+        let query = HistorySearch.Query(searchText)
+        items = items.filter { query.matches($0) }
 
         items = items.filter { $0.isFavorite } + items.filter { !$0.isFavorite }
         filteredItems = items
         // 过滤后重置选中到第一条
         selectedIndex = items.isEmpty ? nil : 0
+    }
+}
+
+@MainActor
+final class HistoryPanelSelection: ObservableObject {
+    @Published var selectedIndex: Int? = 0
+}
+
+@MainActor
+private final class HistoryItemFrameStore {
+    var frames: [Int: CGRect] = [:]
+}
+
+private struct HistoryItemFramePreferenceKey: PreferenceKey {
+    static let defaultValue: [Int: CGRect] = [:]
+
+    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
     }
 }
 

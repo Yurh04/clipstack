@@ -96,7 +96,9 @@ final class HistoryEnhancementTests: XCTestCase {
         let now = Date()
         var item = ClipboardItem(type: .image, content: "/tmp/a.png", sourceApp: "Google Chrome", createdAt: now.addingTimeInterval(-86400), ocrText: "Invoice Alpha", note: "学习资料")
         item.tags = "工作, 学习"
-        XCTAssertTrue(HistorySearch.matches(item, query: "app:\"Google Chrome\" type:image after:7d tag:学习 \"invoice alpha\"", now: now))
+        let query = HistorySearch.Query("app:\"Google Chrome\" type:image after:7d tag:学习 \"invoice alpha\"")
+        XCTAssertTrue(query.matches(item, now: now))
+        XCTAssertTrue(query.matches(item, now: now))
         XCTAssertFalse(HistorySearch.matches(item, query: "type:text", now: now))
         XCTAssertFalse(HistorySearch.matches(item, query: "after:0d", now: now))
         XCTAssertFalse(HistorySearch.matches(item, query: "tag:学", now: now))
