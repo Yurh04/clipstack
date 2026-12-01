@@ -50,12 +50,10 @@ struct HistoryItemRow: View {
                 typeLabel
             }
             .contentShape(Rectangle())
-            // A plain single-tap gesture is held back while SwiftUI waits to
-            // see whether a second tap turns it into a double tap, which makes
-            // selecting a row feel laggy. Running the single tap as a
-            // simultaneous gesture lets it fire on the first mouse-up.
+            // 单击必须在首次鼠标抬起时立即触发。SwiftUI 的多击手势会让每次
+            // 单击都等待一个双击间隔做消歧（实测 350ms+），所以双击改由
+            // onTap 处理器里的 ClipboardTapCadence 识别。
             .simultaneousGesture(TapGesture().onEnded(onTap))
-            .onTapGesture(count: 2, perform: onPreviewText)
 
             if item.type == .text {
                 Button(action: onPreviewText) {

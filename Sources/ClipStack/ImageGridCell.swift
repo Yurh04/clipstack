@@ -9,7 +9,6 @@ struct ImageGridCell: View {
     let onFavorite: () -> Void
     let onCopy: () -> Void
     let onSelect: () -> Void
-    let onPreview: () -> Void
 
     @State private var thumbnail: NSImage? = nil
 
@@ -31,10 +30,9 @@ struct ImageGridCell: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
-            // Fire selection on the first mouse-up instead of waiting for the
-            // double-tap gesture to fail.
+            // 单击立即选中；双击由 onSelect 处理器里的 ClipboardTapCadence
+            // 识别。多击手势会把每次单击拖慢一整个双击间隔，不能用于这里。
             .simultaneousGesture(TapGesture().onEnded(onSelect))
-            .onTapGesture(count: 2, perform: onPreview)
             .overlay(alignment: .topLeading) {
                 Button(action: onFavorite) {
                     Image(systemName: item.isFavorite ? "star.fill" : "star")

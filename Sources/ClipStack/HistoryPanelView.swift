@@ -17,6 +17,8 @@ public struct HistoryPanelView: View {
     @State private var showSearchHelp = false
     @FocusState private var searchFocused: Bool
     @AppStorage("ClipStack.pinned") private var isWindowPinned = true
+    @State private var listTapCadence = ClipboardTapCadence()
+    @State private var gridTapCadence = ClipboardTapCadence()
 
     private let onPinnedChange: (Bool) -> Void
 
@@ -326,12 +328,15 @@ public struct HistoryPanelView: View {
                     },
                     onSelect: {
                         searchFocused = false
+                        let item = viewModel.filteredItems[index]
                         viewModel.selectedIndex = index
-                    },
-                    onPreview: {
-                        searchFocused = false
-                        viewModel.selectedIndex = index
-                        viewModel.previewSelected()
+                        if gridTapCadence.registerTap(
+                            itemID: item.id,
+                            at: ProcessInfo.processInfo.systemUptime,
+                            interval: NSEvent.doubleClickInterval
+                        ) {
+                            viewModel.previewSelected()
+                        }
                     }
                 )
                 .aspectRatio(1, contentMode: .fit)
@@ -400,11 +405,21 @@ public struct HistoryPanelView: View {
                     imageStorage: viewModel.imageStorage,
                     onTap: {
                         searchFocused = false
+                        let item = viewModel.filteredItems[index]
                         let wasSelected = viewModel.selectedIndex == index
                         viewModel.selectedIndex = index
-                        switch ClipboardItemTapBehavior.action(for: viewModel.filteredItems[index], isSelected: wasSelected) {
+                        let isDoubleClick = listTapCadence.registerTap(
+                            itemID: item.id,
+                            at: ProcessInfo.processInfo.systemUptime,
+                            interval: NSEvent.doubleClickInterval
+                        )
+                        switch ClipboardItemTapBehavior.action(for: item, isSelected: wasSelected) {
                         case .select:
-                            break
+                            // 文本行的双击预览在这里补上；previewText 对
+                            // 非文本记录是空操作。
+                            if isDoubleClick {
+                                viewModel.previewText(item: item)
+                            }
                         case .preview:
                             viewModel.previewSelected()
                         case .paste:

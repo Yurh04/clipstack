@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var islandProximityTimer: Timer?
     private var islandScreenObserver: NSObjectProtocol?
     private var ballWindow: NSWindow?
+    private var prewarmWindow: NSWindow?
     private var ballPanelGraceUntil = Date.distantPast
     private var ballDragStartBallOrigin: NSPoint?
     private var ballDragStartPanelOrigin: NSPoint?
@@ -134,8 +135,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             _ = ensureIslandWindow()
             islandWindow?.orderFrontRegardless()
             refreshIslandPointerState()
-        } else if AppSettings.shared.panelMode == .ball {
-            showBall()
+        } else {
+            // 面板首次显示要对 SwiftUI 内容做冷渲染（实测 ~400ms）。启动时
+            // 在屏幕外全透明渲染一次，之后打开面板可以立即显示。
+            prewarmPanelWindow()
+            if AppSettings.shared.panelMode == .ball {
+                showBall()
+            }
+        }
+    }
+
+    /// 屏幕外预热面板窗口，消除首次打开的冷渲染延迟。
+    private func prewarmPanelWindow() {
+        let w = ensureFloatingWindow()
+        prewarmWindow = w
+        w.alphaValue = 0
+        w.orderFrontRegardless()
+        DispatchQueue.main.async { [weak self] in
+            // 只有预热窗口还在等待时才撤下；期间用户真的打开了面板的话，
+            // prewarmWindow 已被置空，这里不会动它。
+            guard let self, self.prewarmWindow === w else { return }
+            self.prewarmWindow = nil
+            w.orderOut(nil)
         }
     }
 
@@ -425,9 +446,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func showFloatingWindow() {
         pasteService.rememberFrontmostApp()
         let w = ensureFloatingWindow()
-        NSApp.activate(ignoringOtherApps: true)
+        prewarmWindow = nil
         w.makeKeyAndOrderFront(nil)
         w.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
         AppSettings.shared.panelVisible = true
     }
 
@@ -657,31 +679,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         pasteService.rememberFrontmostApp()
         ballPanelGraceUntil = Date().addingTimeInterval(0.35)
         AppSettings.shared.panelVisible = true
-        NSApp.activate(ignoringOtherApps: true)
+        // 先置前再激活：NSApp.activate 可能阻塞 200ms+，别挡住窗口置前。
         w.makeKeyAndOrderFront(nil)
         w.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func showBallPanel() {
         pasteService.rememberFrontmostApp()
         let w = ensureFloatingWindow()
+        prewarmWindow = nil
         positionPanelNearBall()
 
         ballPanelGraceUntil = Date().addingTimeInterval(0.35)
         AppSettings.shared.panelVisible = true
 
-        let target = w.frame.origin
-        w.setFrameOrigin(NSPoint(x: target.x, y: target.y - 6))
         w.alphaValue = 0
-        NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
         w.orderFrontRegardless()
+
+        // 先让窗口上屏再激活：NSApp.activate 可能阻塞较久（等 WindowServer
+        // 切换前台应用），放在显示之前会让球点击迟迟没有视觉反馈。
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.16
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             w.animator().alphaValue = 1
-            w.animator().setFrameOrigin(target)
         }
+
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func closeBallPanel(restoreFocus: Bool) {
