@@ -55,52 +55,7 @@ public struct HistoryPanelView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            searchField
-            categoryPicker
-            HStack(spacing: 8) {
-                if sequenceSettings.sequenceActive {
-                    Text(sequenceSettings.sequenceStatus)
-                        .font(.system(size: 11))
-                        .lineLimit(1)
-                    Spacer()
-                    Button("停止") { sequenceSettings.onStopSequence?() }
-                        .controlSize(.small)
-                        .buttonStyle(HoverFeedbackButtonStyle())
-                } else {
-                    Picker("", selection: $sequenceOrder) {
-                        ForEach(SequenceOrder.allCases) { order in
-                            Text(order.rawValue).tag(order)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 92)
-                    .controlSize(.small)
-                    Button("开始") {
-                        guard let index = viewModel.selectedIndex,
-                              viewModel.filteredItems.indices.contains(index) else { return }
-                        let ids: [Int64]
-                        if sequenceOrder == .ascending {
-                            ids = viewModel.filteredItems[index...].compactMap(\.id)
-                        } else {
-                            ids = Array(viewModel.filteredItems[...index].compactMap(\.id).reversed())
-                        }
-                        sequenceSettings.onStartSequence?(ids)
-                    }
-                    .controlSize(.small)
-                    .disabled(viewModel.selectedIndex == nil)
-                    .help("正序从选中项向后，倒序从选中项向前。⌘⌃V 每次粘贴一条")
-                    .buttonStyle(HoverFeedbackButtonStyle())
-                    Text(sequenceSettings.sequenceStatus.isEmpty
-                         ? "\(sequenceOrder == .ascending ? "选中项向后" : "选中项向前") · ⌘⌃V 下一条"
-                         : sequenceSettings.sequenceStatus)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 7)
+            toolbarRow
 
             if viewModel.selectedCategory == .favorites {
                 favoriteTypePicker
@@ -191,18 +146,113 @@ public struct HistoryPanelView: View {
 
     // MARK: - 子视图
 
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundColor(.secondary)
-            TextField("搜索内容、备注、标签", text: $viewModel.searchText)
-                .help("支持 app:Chrome type:image after:7d tag:学习；空格组合条件，双引号包裹短语")
-                .textFieldStyle(.plain)
-                .font(.system(size: 13))
-                .focused($searchFocused)
+    /// 单行工具栏：搜索框、分类、顺序粘贴控件、帮助和置顶收在一行里，
+    /// 省下原来三行头部占用的面板高度。
+    private var toolbarRow: some View {
+        HStack(spacing: 4) {
+            // 搜索框：优先伸展吃掉剩余宽度；空间不足时最先被压缩
+            //（priority 比 Spacer 和固定控件都低）。
+            HStack(spacing: 4) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                TextField("搜索", text: $viewModel.searchText)
+                    .help("支持 app:Chrome type:image after:7d tag:学习；空格组合条件，双引号包裹短语")
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .focused($searchFocused)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .frame(minWidth: 60, idealWidth: 200, maxWidth: 280)
+            .layoutPriority(-1)
+
+            ForEach(ClipboardCategory.allCases, id: \.self) { category in
+                Button(action: {
+                    viewModel.selectedCategory = category
+                }) {
+                    Text(categoryLabel(category))
+                        .font(.system(size: 11, weight: viewModel.selectedCategory == category ? .semibold : .regular))
+                        .fixedSize()
+                        // 内边距放进 label：整个胶囊都是可点击区域，
+                        // 点在边缘也不会落到背景上丢掉点击。
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .background(
+                            viewModel.selectedCategory == category
+                                ? Color.accentColor.opacity(0.12)
+                                : Color.clear,
+                            in: Capsule()
+                        )
+                }
+                .buttonStyle(HoverFeedbackButtonStyle())
+                .keyboardShortcut(
+                    KeyEquivalent(Character(categoryShortcut(category))),
+                    modifiers: [.command]
+                )
+                .foregroundColor(viewModel.selectedCategory == category ? .accentColor : .primary)
+                .help("\(categoryLabel(category)) ⌘\(categoryShortcut(category))")
+            }
+
+            if sequenceSettings.sequenceActive {
+                Text(sequenceSettings.sequenceStatus)
+                    .font(.system(size: 10))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .layoutPriority(-1)
+                Spacer(minLength: 2)
+                Button("停止") { sequenceSettings.onStopSequence?() }
+                    .controlSize(.mini)
+                    .fixedSize()
+                    .buttonStyle(HoverFeedbackButtonStyle())
+                    .help("停止顺序粘贴")
+            } else {
+                // 单胶囊循环切换正序/倒序，比分段控件省一半宽度。
+                Button {
+                    sequenceOrder = sequenceOrder == .ascending ? .descending : .ascending
+                } label: {
+                    Text(sequenceOrder == .ascending ? "正序" : "倒序")
+                        .font(.system(size: 11, weight: .semibold))
+                        .fixedSize()
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color.secondary.opacity(0.10), in: Capsule())
+                }
+                .buttonStyle(HoverFeedbackButtonStyle())
+                .foregroundColor(.primary)
+                .help("复制顺序，点击切换：当前\(sequenceOrder == .ascending ? "正序（旧→新）" : "倒序（新→旧）")。开始后 ⌘⌃V 每次粘贴一条")
+                Button {
+                    guard let index = viewModel.selectedIndex,
+                          viewModel.filteredItems.indices.contains(index) else { return }
+                    let ids: [Int64]
+                    if sequenceOrder == .ascending {
+                        ids = viewModel.filteredItems[index...].compactMap(\.id)
+                    } else {
+                        ids = Array(viewModel.filteredItems[...index].compactMap(\.id).reversed())
+                    }
+                    sequenceSettings.onStartSequence?(ids)
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .frame(width: 16, height: 16)
+                        .contentShape(Rectangle())
+                }
+                .controlSize(.mini)
+                .fixedSize()
+                .disabled(viewModel.selectedIndex == nil)
+                .help("开始顺序粘贴：正序从选中项向后，倒序从选中项向前。⌘⌃V 每次粘贴一条")
+                .buttonStyle(HoverFeedbackButtonStyle())
+            }
+
+            Spacer(minLength: 2)
+                .layoutPriority(-2)
 
             Button { showSearchHelp.toggle() } label: {
                 Image(systemName: "questionmark.circle")
+                    .font(.system(size: 11))
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(HoverFeedbackButtonStyle())
             .help("搜索语法与快捷键")
@@ -217,62 +267,21 @@ public struct HistoryPanelView: View {
             }
             Button(action: toggleWindowPinned) {
                 Image(systemName: isWindowPinned ? "pin.fill" : "pin.slash")
-                    .font(.system(size: 13, weight: .medium))
-                    .frame(width: 20, height: 20)
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(width: 16, height: 16)
                     .contentShape(Rectangle())
             }
             .buttonStyle(HoverFeedbackButtonStyle())
             .help(isWindowPinned ? "取消窗口置顶" : "将窗口固定到最前")
             .accessibilityLabel(isWindowPinned ? "取消窗口置顶" : "将窗口固定到最前")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.horizontal, 8)
-        .padding(.top, 6)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
     }
 
     private func toggleWindowPinned() {
         isWindowPinned.toggle()
         onPinnedChange(isWindowPinned)
-    }
-
-    private var categoryPicker: some View {
-        HStack(spacing: 6) {
-            ForEach(ClipboardCategory.allCases, id: \.self) { category in
-                Button(action: {
-                    viewModel.selectedCategory = category
-                }) {
-                    Text(categoryLabel(category))
-                        .font(.system(size: 12, weight: viewModel.selectedCategory == category ? .semibold : .regular))
-                        .fixedSize()
-                }
-                .buttonStyle(HoverFeedbackButtonStyle())
-                .keyboardShortcut(
-                    KeyEquivalent(Character(categoryShortcut(category))),
-                    modifiers: [.command]
-                )
-                .foregroundColor(viewModel.selectedCategory == category ? .accentColor : .primary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(
-                    viewModel.selectedCategory == category
-                        ? Color.accentColor.opacity(0.12)
-                        : Color.clear,
-                    in: Capsule()
-                )
-                .help("\(categoryLabel(category)) ⌘\(categoryShortcut(category))")
-            }
-
-            Spacer()
-
-            Text("\(viewModel.filteredItems.count) 条")
-                .font(.system(size: 11))
-                .foregroundColor(.secondary)
-        }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 6)
-        .padding(.top, 2)
     }
 
     private var favoriteTypePicker: some View {
